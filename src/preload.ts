@@ -1,10 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  AddBrokerDepositInput,
+  AddEtfPurchaseInput,
   CreateCategoryInput,
   CreateTransactionInput,
   PecuniaeApi,
   UpdateCategoryInput,
   UpdateTransactionInput,
+  InvestmentActivity,
 } from './shared';
 
 const api: PecuniaeApi = {
@@ -25,6 +28,14 @@ const api: PecuniaeApi = {
     ipcRenderer.invoke('pecuniae:update-transaction', input),
   deleteTransaction: (id: number) =>
     ipcRenderer.invoke('pecuniae:delete-transaction', id),
+  getInvestmentDashboard: () =>
+    ipcRenderer.invoke('pecuniae:get-investment-dashboard'),
+  addBrokerDeposit: (input: AddBrokerDepositInput) =>
+    ipcRenderer.invoke('pecuniae:add-broker-deposit', input),
+  addEtfPurchase: (input: AddEtfPurchaseInput) =>
+    ipcRenderer.invoke('pecuniae:add-etf-purchase', input),
+  deleteInvestmentActivity: (type: InvestmentActivity['type'], id: number) =>
+    ipcRenderer.invoke('pecuniae:delete-investment-activity', type, id),
 };
 
 contextBridge.exposeInMainWorld('pecuniae', api);

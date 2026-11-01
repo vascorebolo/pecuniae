@@ -67,6 +67,43 @@ export interface CreateCategoryInput {
 export interface UpdateCategoryInput extends CreateCategoryInput {
   id: number;
 }
+export interface AddBrokerDepositInput {
+  amountCents: number;
+  depositDate: string;
+  note: string;
+}
+export interface AddEtfPurchaseInput {
+  isin: string;
+  ticker: string;
+  name: string;
+  quantityMicros: number;
+  unitPriceCents: number;
+  feesCents: number;
+  purchaseDate: string;
+}
+export interface InvestmentHolding {
+  isin: string;
+  ticker: string;
+  name: string;
+  quantityMicros: number;
+  totalCostCents: number;
+  averageCostCents: number;
+}
+export interface InvestmentActivity {
+  id: number;
+  type: 'deposit' | 'purchase';
+  date: string;
+  title: string;
+  detail: string;
+  amountCents: number;
+}
+export interface InvestmentDashboard {
+  depositedCents: number;
+  investedCents: number;
+  availableCashCents: number;
+  holdings: InvestmentHolding[];
+  recentActivity: InvestmentActivity[];
+}
 export interface PecuniaeApi {
   getDashboard(month?: string): Promise<Dashboard>;
   getAnalytics(scope: 'all' | 'month', month: string): Promise<Analytics>;
@@ -77,4 +114,11 @@ export interface PecuniaeApi {
   createCategory(input: CreateCategoryInput): Promise<Category>;
   updateCategory(input: UpdateCategoryInput): Promise<Category>;
   deleteCategory(id: number): Promise<void>;
+  getInvestmentDashboard(): Promise<InvestmentDashboard>;
+  addBrokerDeposit(input: AddBrokerDepositInput): Promise<void>;
+  addEtfPurchase(input: AddEtfPurchaseInput): Promise<void>;
+  deleteInvestmentActivity(
+    type: InvestmentActivity['type'],
+    id: number,
+  ): Promise<void>;
 }

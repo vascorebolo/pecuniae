@@ -1,12 +1,15 @@
 import Database from 'better-sqlite3';
 import type {
   Account,
+  AddBrokerDepositInput,
+  AddEtfPurchaseInput,
   Analytics,
   Category,
   CreateCategoryInput,
   CreateTransactionInput,
   Dashboard,
   FormOptions,
+  InvestmentDashboard,
   Transaction,
   UpdateCategoryInput,
   UpdateTransactionInput,
@@ -55,6 +58,28 @@ const migrations = [
      ELSE color END;`,
   `ALTER TABLE transactions ADD COLUMN split_in_half INTEGER NOT NULL DEFAULT 0
      CHECK (split_in_half IN (0, 1));`,
+  `CREATE TABLE broker_deposits (
+      id INTEGER PRIMARY KEY,
+      amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+      deposit_date TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE etf_purchases (
+      id INTEGER PRIMARY KEY,
+      isin TEXT NOT NULL,
+      ticker TEXT NOT NULL,
+      name TEXT NOT NULL,
+      quantity_micros INTEGER NOT NULL CHECK (quantity_micros > 0),
+      unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents > 0),
+      fees_cents INTEGER NOT NULL DEFAULT 0 CHECK (fees_cents >= 0),
+      total_cents INTEGER NOT NULL CHECK (total_cents > 0),
+      purchase_date TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX broker_deposits_date_idx ON broker_deposits(deposit_date DESC);
+    CREATE INDEX etf_purchases_date_idx ON etf_purchases(purchase_date DESC);
+    CREATE INDEX etf_purchases_isin_idx ON etf_purchases(isin);`,
 ];
 
 interface TransactionRow {
@@ -354,6 +379,123 @@ export class DatabaseService {
         .reduce((sum, row) => sum + row.amountCents, 0),
       categoryTotals: rows,
     };
+  }
+
+  getInvestmentDashboard(): InvestmentDashboard {
+    const totals = this.db
+      .prepare(`SELECT
+        COALESCE((SELECT SUM(amount_cents) FROM broker_deposits), 0) AS deposited,
+        COALESCE((SELECT SUM(total_cents) FROM etf_purchases), 0) AS invested`)
+      .get() as { deposited: number; invested: number };
+    const holdings = this.db
+      .prepare(`SELECT isin, MAX(ticker) AS ticker, MAX(name) AS name,
+        SUM(quantity_micros) AS quantityMicros,
+        SUM(total_cents) AS totalCostCents,
+        CAST(ROUND(SUM(total_cents) * 1000000.0 / SUM(quantity_micros)) AS INTEGER) AS averageCostCents
+        FROM etf_purchases GROUP BY isin ORDER BY totalCostCents DESC`)
+      .all() as InvestmentDashboard['holdings'];
+    const recentActivity = this.db
+      .prepare(`SELECT id, 'deposit' AS type, deposit_date AS date,
+          'Cash deposit' AS title, note AS detail, amount_cents AS amountCents
+        FROM broker_deposits
+        UNION ALL
+        SELECT id, 'purchase' AS type, purchase_date AS date,
+          ticker AS title,
+          printf('%s · %.6f units', name, quantity_micros / 1000000.0) AS detail,
+          total_cents AS amountCents
+        FROM etf_purchases
+        ORDER BY date DESC, id DESC LIMIT 50`)
+      .all() as InvestmentDashboard['recentActivity'];
+    return {
+      depositedCents: totals.deposited,
+      investedCents: totals.invested,
+      availableCashCents: totals.deposited - totals.invested,
+      holdings,
+      recentActivity,
+    };
+  }
+
+  addBrokerDeposit(input: AddBrokerDepositInput): void {
+    if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0)
+      throw new Error('Deposit amount must be positive.');
+    this.validateInvestmentDate(input.depositDate);
+    this.db
+      .prepare(
+        'INSERT INTO broker_deposits (amount_cents, deposit_date, note) VALUES (?, ?, ?)',
+      )
+      .run(
+        input.amountCents,
+        input.depositDate,
+        input.note.trim().slice(0, 120),
+      );
+  }
+
+  addEtfPurchase(input: AddEtfPurchaseInput): void {
+    const isin = input.isin.trim().toUpperCase();
+    const ticker = input.ticker.trim().toUpperCase().slice(0, 20);
+    const name = input.name.trim().replace(/\s+/g, ' ').slice(0, 120);
+    if (!/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/.test(isin))
+      throw new Error('Enter a valid 12-character ISIN.');
+    if (!ticker) throw new Error('Ticker is required.');
+    if (!name) throw new Error('ETF name is required.');
+    if (
+      !Number.isSafeInteger(input.quantityMicros) ||
+      input.quantityMicros <= 0
+    )
+      throw new Error('Quantity must be positive.');
+    if (
+      !Number.isSafeInteger(input.unitPriceCents) ||
+      input.unitPriceCents <= 0
+    )
+      throw new Error('Unit price must be positive.');
+    if (!Number.isSafeInteger(input.feesCents) || input.feesCents < 0)
+      throw new Error('Fees cannot be negative.');
+    this.validateInvestmentDate(input.purchaseDate);
+    const totalCents =
+      Math.round((input.quantityMicros * input.unitPriceCents) / 1_000_000) +
+      input.feesCents;
+    if (!Number.isSafeInteger(totalCents) || totalCents <= 0)
+      throw new Error('Purchase total is invalid.');
+    const dashboard = this.getInvestmentDashboard();
+    if (totalCents > dashboard.availableCashCents)
+      throw new Error('There is not enough available broker cash.');
+    this.db
+      .prepare(`INSERT INTO etf_purchases
+        (isin, ticker, name, quantity_micros, unit_price_cents, fees_cents, total_cents, purchase_date)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(
+        isin,
+        ticker,
+        name,
+        input.quantityMicros,
+        input.unitPriceCents,
+        input.feesCents,
+        totalCents,
+        input.purchaseDate,
+      );
+  }
+
+  deleteInvestmentActivity(type: 'deposit' | 'purchase', id: number): void {
+    if (!Number.isSafeInteger(id)) throw new Error('Activity is invalid.');
+    if (type !== 'deposit' && type !== 'purchase')
+      throw new Error('Activity type is invalid.');
+    if (type === 'deposit') {
+      const deposit = this.db
+        .prepare('SELECT amount_cents FROM broker_deposits WHERE id = ?')
+        .get(id) as { amount_cents: number } | undefined;
+      if (!deposit) throw new Error('Deposit not found.');
+      if (
+        deposit.amount_cents > this.getInvestmentDashboard().availableCashCents
+      )
+        throw new Error('This deposit is already funding ETF purchases.');
+    }
+    const table = type === 'deposit' ? 'broker_deposits' : 'etf_purchases';
+    const result = this.db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+    if (!result.changes) throw new Error('Activity not found.');
+  }
+
+  private validateInvestmentDate(date: string): void {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Date is invalid.');
   }
 
   close() {

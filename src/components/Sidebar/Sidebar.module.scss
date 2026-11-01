@@ -29,11 +29,40 @@
     transition-delay: 0s;
   }
 
-  .logo {
+  .brand {
+    position: relative;
+    width: 170px;
+    min-width: 170px;
+    height: 46px;
+    margin: 0 0 36px;
+  }
+
+  .logoMark {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 44px;
+    height: 46px;
+    opacity: 1;
+    overflow: hidden;
+    transition: opacity 160ms ease;
+
+    img {
+      display: block;
+      width: 170px;
+      min-width: 170px;
+      height: auto;
+    }
+  }
+
+  .logoWordmark {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block;
     width: 170px;
     min-width: 170px;
     height: auto;
-    margin: 0 0 36px;
+    opacity: 0;
+    transition: opacity 160ms ease;
   }
 
   nav {
@@ -96,6 +125,14 @@
 
   &:hover,
   &:focus-within {
+    .logoMark {
+      opacity: 0;
+    }
+
+    .logoWordmark {
+      opacity: 1;
+    }
+
     button span,
     .localNote {
       opacity: 1;
@@ -103,6 +140,8 @@
   }
 
   &:hover {
+    .logoMark,
+    .logoWordmark,
     button span,
     .localNote {
       transition-delay: 2.12s;
@@ -110,6 +149,8 @@
   }
 
   &:focus-within {
+    .logoMark,
+    .logoWordmark,
     button span,
     .localNote {
       transition-delay: 0.12s;

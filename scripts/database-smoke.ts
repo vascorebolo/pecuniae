@@ -39,6 +39,20 @@ try {
     transactionDate: new Date().toISOString().slice(0, 10),
     splitInHalf: false,
   });
+  first.addBrokerDeposit({
+    amountCents: 100000,
+    depositDate: '2026-01-02',
+    note: 'Initial broker funding',
+  });
+  first.addEtfPurchase({
+    isin: 'IE00BK5BQT80',
+    ticker: 'VWCE',
+    name: 'Vanguard FTSE All-World UCITS ETF',
+    quantityMicros: 2500000,
+    unitPriceCents: 10000,
+    feesCents: 100,
+    purchaseDate: '2026-01-03',
+  });
   first.close();
 
   const reopened = new DatabaseService(filename);
@@ -47,6 +61,24 @@ try {
   assert.equal(dashboard.monthIncomeCents, 12345);
   assert.equal(dashboard.recentTransactions[0].description, 'Persistence test');
   assert.equal(dashboard.recentTransactions[0].categoryColor, category.color);
+  const investments = reopened.getInvestmentDashboard();
+  assert.equal(investments.depositedCents, 100000);
+  assert.equal(investments.investedCents, 25100);
+  assert.equal(investments.availableCashCents, 74900);
+  assert.equal(investments.holdings[0].quantityMicros, 2500000);
+  assert.equal(investments.holdings[0].averageCostCents, 10040);
+  assert.equal(investments.recentActivity.length, 2);
+  assert.throws(() =>
+    reopened.addEtfPurchase({
+      isin: 'IE00BK5BQT80',
+      ticker: 'VWCE',
+      name: 'Vanguard FTSE All-World UCITS ETF',
+      quantityMicros: 1000000,
+      unitPriceCents: 100000,
+      feesCents: 0,
+      purchaseDate: '2026-01-04',
+    }),
+  );
   assert.ok(
     reopened
       .getFormOptions()

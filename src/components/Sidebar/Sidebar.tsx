@@ -22,7 +22,17 @@ const navigation: Array<{
 export function Sidebar({ activeView, onNavigate }: SidebarProps) {
   return (
     <aside className={styles.sidebar}>
-      <img className={styles.logo} src={logoUrl} alt="Pecuniae" />
+      <div className={styles.brand} role="img" aria-label="Pecuniae">
+        <div className={styles.logoMark} aria-hidden="true">
+          <img src={logoUrl} alt="" />
+        </div>
+        <img
+          className={styles.logoWordmark}
+          src={logoUrl}
+          alt=""
+          aria-hidden="true"
+        />
+      </div>
       <nav aria-label="Main navigation">
         {navigation.map((item) => (
           <button

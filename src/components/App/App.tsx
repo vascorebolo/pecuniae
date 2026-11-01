@@ -11,7 +11,7 @@ import styles from './App.module.scss';
 import { getCurrentMonth } from '../../utils/format';
 import { LoadingScreen } from '../LoadingScreen/LoadingScreen';
 import { Sidebar, type AppView } from '../Sidebar/Sidebar';
-import { InvestmentsPlaceholder } from '../InvestmentsPlaceholder/InvestmentsPlaceholder';
+import { InvestmentsDashboard } from '../InvestmentsPlaceholder/InvestmentsPlaceholder';
 
 type Theme = 'light' | 'dark';
 
@@ -114,7 +114,7 @@ export function App() {
             </div>
           </>
         )}
-        {activeView === 'investments' && <InvestmentsPlaceholder />}
+        {activeView === 'investments' && <InvestmentsDashboard />}
         {activeView === 'categories' && (
           <CategoryManager
             categories={options?.categories ?? []}

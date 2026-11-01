@@ -3,10 +3,13 @@ import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { DatabaseService } from './database';
 import type {
+  AddBrokerDepositInput,
+  AddEtfPurchaseInput,
   CreateCategoryInput,
   CreateTransactionInput,
   UpdateCategoryInput,
   UpdateTransactionInput,
+  InvestmentActivity,
 } from './shared';
 
 if (started) app.quit();
@@ -44,6 +47,22 @@ const registerIpc = (db: DatabaseService) => {
   );
   ipcMain.handle('pecuniae:delete-transaction', (_event, id: number) =>
     db.deleteTransaction(id),
+  );
+  ipcMain.handle('pecuniae:get-investment-dashboard', () =>
+    db.getInvestmentDashboard(),
+  );
+  ipcMain.handle(
+    'pecuniae:add-broker-deposit',
+    (_event, input: AddBrokerDepositInput) => db.addBrokerDeposit(input),
+  );
+  ipcMain.handle(
+    'pecuniae:add-etf-purchase',
+    (_event, input: AddEtfPurchaseInput) => db.addEtfPurchase(input),
+  );
+  ipcMain.handle(
+    'pecuniae:delete-investment-activity',
+    (_event, type: InvestmentActivity['type'], id: number) =>
+      db.deleteInvestmentActivity(type, id),
   );
 };
 
