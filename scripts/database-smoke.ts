@@ -38,6 +38,7 @@ try {
     description: 'Persistence test',
     transactionDate: new Date().toISOString().slice(0, 10),
     splitInHalf: false,
+    isExtra: false,
   });
   first.addBrokerDeposit({
     amountCents: 100000,
@@ -96,6 +97,7 @@ try {
     description: 'Historical transaction',
     transactionDate: '2000-01-15',
     splitInHalf: true,
+    isExtra: false,
   });
   const historical = reopened.getDashboard('2000-01');
   assert.equal(historical.monthIncomeCents, 500);
@@ -125,9 +127,28 @@ try {
     description: 'Shared expense test',
     transactionDate: '2000-01-20',
     splitInHalf: true,
+    isExtra: false,
   });
   assert.equal(reopened.getDashboard('2000-01').monthSharedExpenseCents, 501);
   reopened.deleteTransaction(sharedExpense.id);
+  const extraExpense = reopened.addTransaction({
+    accountId: options.accounts[0].id,
+    categoryId: expenseCategory.id,
+    type: 'expense',
+    amountCents: 2000,
+    description: 'Optional extra',
+    transactionDate: '2000-01-21',
+    splitInHalf: false,
+    isExtra: true,
+  });
+  assert.equal(reopened.getDashboard('2000-01').monthExpenseCents, 2000);
+  assert.equal(reopened.getDashboard('2000-01', true).monthExpenseCents, 0);
+  assert.equal(
+    reopened.getDashboard('2000-01', true).recentTransactions.length,
+    1,
+  );
+  assert.equal(reopened.getAnalytics('month', '2000-01', true).expenseCents, 0);
+  reopened.deleteTransaction(extraExpense.id);
   const updated = reopened.updateTransaction({
     id: transaction.id,
     accountId: transaction.accountId,
@@ -137,6 +158,7 @@ try {
     description: 'Updated persistence test',
     transactionDate: transaction.transactionDate,
     splitInHalf: false,
+    isExtra: false,
   });
   assert.equal(updated.amountCents, 15000);
   assert.equal(reopened.getDashboard().balanceCents, 15500);

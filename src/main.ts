@@ -17,13 +17,15 @@ if (started) app.quit();
 let database: DatabaseService | undefined;
 
 const registerIpc = (db: DatabaseService) => {
-  ipcMain.handle('pecuniae:get-dashboard', (_event, month?: string) =>
-    db.getDashboard(month),
+  ipcMain.handle(
+    'pecuniae:get-dashboard',
+    (_event, month?: string, excludeExtras?: boolean) =>
+      db.getDashboard(month, excludeExtras),
   );
   ipcMain.handle(
     'pecuniae:get-analytics',
-    (_event, scope: 'all' | 'month', month: string) =>
-      db.getAnalytics(scope, month),
+    (_event, scope: 'all' | 'month', month: string, excludeExtras?: boolean) =>
+      db.getAnalytics(scope, month, excludeExtras),
   );
   ipcMain.handle('pecuniae:get-form-options', () => db.getFormOptions());
   ipcMain.handle(

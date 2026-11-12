@@ -20,6 +20,7 @@ interface EditState {
   transactionDate: string;
   accountId: number;
   splitInHalf: boolean;
+  isExtra: boolean;
 }
 
 export function TransactionList({
@@ -100,6 +101,7 @@ export function TransactionList({
       transactionDate: item.transactionDate,
       accountId: item.accountId,
       splitInHalf: item.splitInHalf,
+      isExtra: item.isExtra,
     });
   };
 
@@ -120,6 +122,7 @@ export function TransactionList({
         description: edit.description,
         transactionDate: edit.transactionDate,
         splitInHalf: edit.splitInHalf,
+        isExtra: edit.isExtra,
       });
       setEdit(undefined);
       pulseRow(edit.id);
@@ -239,6 +242,10 @@ export function TransactionList({
                           event.target.value === 'expense'
                             ? edit.splitInHalf
                             : false,
+                        isExtra:
+                          event.target.value === 'expense'
+                            ? edit.isExtra
+                            : false,
                       })
                     }
                   >
@@ -278,31 +285,43 @@ export function TransactionList({
                     }
                   />
                   {edit.type === 'expense' && (
-                    <fieldset className={styles.editSharing}>
-                      <legend>Sharing</legend>
-                      <label>
+                    <div className={styles.editExpenseOptions}>
+                      <fieldset className={styles.editSharing}>
+                        <legend>Sharing</legend>
+                        <label>
+                          <input
+                            type="radio"
+                            name={`edit-sharing-${edit.id}`}
+                            checked={!edit.splitInHalf}
+                            onChange={() =>
+                              setEdit({ ...edit, splitInHalf: false })
+                            }
+                          />
+                          Full amount
+                        </label>
+                        <label>
+                          <input
+                            type="radio"
+                            name={`edit-sharing-${edit.id}`}
+                            checked={edit.splitInHalf}
+                            onChange={() =>
+                              setEdit({ ...edit, splitInHalf: true })
+                            }
+                          />
+                          Divide by 2
+                        </label>
+                      </fieldset>
+                      <label className={styles.editExtra}>
                         <input
-                          type="radio"
-                          name={`edit-sharing-${edit.id}`}
-                          checked={!edit.splitInHalf}
-                          onChange={() =>
-                            setEdit({ ...edit, splitInHalf: false })
+                          type="checkbox"
+                          checked={edit.isExtra}
+                          onChange={(event) =>
+                            setEdit({ ...edit, isExtra: event.target.checked })
                           }
                         />
-                        Full amount
+                        Extra expense
                       </label>
-                      <label>
-                        <input
-                          type="radio"
-                          name={`edit-sharing-${edit.id}`}
-                          checked={edit.splitInHalf}
-                          onChange={() =>
-                            setEdit({ ...edit, splitInHalf: true })
-                          }
-                        />
-                        Divide by 2
-                      </label>
-                    </fieldset>
+                    </div>
                   )}
                 </div>
                 <div className={styles.editActions}>
@@ -340,6 +359,9 @@ export function TransactionList({
                     />
                     {item.categoryName} · {item.transactionDate}
                     {item.splitInHalf && ' · Shared ÷ 2'}
+                    {item.isExtra && (
+                      <em className={styles.extraBadge}>Extra</em>
+                    )}
                   </span>
                 </div>
                 <div className={styles.rowEnd}>

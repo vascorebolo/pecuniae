@@ -22,6 +22,7 @@ export interface Transaction {
   description: string;
   transactionDate: string;
   splitInHalf: boolean;
+  isExtra: boolean;
 }
 export interface CreateTransactionInput {
   accountId: number;
@@ -31,6 +32,7 @@ export interface CreateTransactionInput {
   description: string;
   transactionDate: string;
   splitInHalf: boolean;
+  isExtra: boolean;
 }
 export interface UpdateTransactionInput extends CreateTransactionInput {
   id: number;
@@ -105,8 +107,12 @@ export interface InvestmentDashboard {
   recentActivity: InvestmentActivity[];
 }
 export interface PecuniaeApi {
-  getDashboard(month?: string): Promise<Dashboard>;
-  getAnalytics(scope: 'all' | 'month', month: string): Promise<Analytics>;
+  getDashboard(month?: string, excludeExtras?: boolean): Promise<Dashboard>;
+  getAnalytics(
+    scope: 'all' | 'month',
+    month: string,
+    excludeExtras?: boolean,
+  ): Promise<Analytics>;
   getFormOptions(): Promise<FormOptions>;
   addTransaction(input: CreateTransactionInput): Promise<Transaction>;
   updateTransaction(input: UpdateTransactionInput): Promise<Transaction>;

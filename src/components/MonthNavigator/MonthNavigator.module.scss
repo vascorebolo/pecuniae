@@ -60,6 +60,18 @@
     font-size: 11px;
   }
 
+  .extras {
+    position: absolute;
+    left: 44px;
+    font-size: 11px;
+
+    &.active {
+      color: var(--accent);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+      background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    }
+  }
+
   .previous,
   .next {
     position: absolute;

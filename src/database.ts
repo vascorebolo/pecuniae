@@ -80,6 +80,8 @@ const migrations = [
     CREATE INDEX broker_deposits_date_idx ON broker_deposits(deposit_date DESC);
     CREATE INDEX etf_purchases_date_idx ON etf_purchases(purchase_date DESC);
     CREATE INDEX etf_purchases_isin_idx ON etf_purchases(isin);`,
+  `ALTER TABLE transactions ADD COLUMN is_extra INTEGER NOT NULL DEFAULT 0
+     CHECK (is_extra IN (0, 1));`,
 ];
 
 interface TransactionRow {
@@ -94,6 +96,7 @@ interface TransactionRow {
   description: string;
   transaction_date: string;
   split_in_half: number;
+  is_extra: number;
 }
 
 const mapTransaction = (row: TransactionRow): Transaction => ({
@@ -108,11 +111,12 @@ const mapTransaction = (row: TransactionRow): Transaction => ({
   description: row.description,
   transactionDate: row.transaction_date,
   splitInHalf: row.split_in_half === 1,
+  isExtra: row.is_extra === 1,
 });
 
 const transactionSelect = `SELECT t.id, t.account_id, a.name AS account_name,
   t.category_id, c.name AS category_name, c.color AS category_color, t.type, t.amount_cents,
-  t.description, t.transaction_date, t.split_in_half FROM transactions t
+  t.description, t.transaction_date, t.split_in_half, t.is_extra FROM transactions t
   JOIN accounts a ON a.id = t.account_id JOIN categories c ON c.id = t.category_id`;
 
 export class DatabaseService {
@@ -235,8 +239,8 @@ export class DatabaseService {
     this.validateTransaction(input);
     const result = this.db
       .prepare(`INSERT INTO transactions
-      (account_id, category_id, type, amount_cents, description, transaction_date, split_in_half)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      (account_id, category_id, type, amount_cents, description, transaction_date, split_in_half, is_extra)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(
         input.accountId,
         input.categoryId,
@@ -245,6 +249,7 @@ export class DatabaseService {
         input.description.trim().slice(0, 200),
         input.transactionDate,
         input.type === 'expense' && input.splitInHalf ? 1 : 0,
+        input.type === 'expense' && input.isExtra ? 1 : 0,
       );
     return this.getTransaction(Number(result.lastInsertRowid));
   }
@@ -255,7 +260,7 @@ export class DatabaseService {
     this.validateTransaction(input);
     const result = this.db
       .prepare(`UPDATE transactions SET account_id = ?, category_id = ?, type = ?,
-        amount_cents = ?, description = ?, transaction_date = ?, split_in_half = ? WHERE id = ?`)
+        amount_cents = ?, description = ?, transaction_date = ?, split_in_half = ?, is_extra = ? WHERE id = ?`)
       .run(
         input.accountId,
         input.categoryId,
@@ -264,6 +269,7 @@ export class DatabaseService {
         input.description.trim().slice(0, 200),
         input.transactionDate,
         input.type === 'expense' && input.splitInHalf ? 1 : 0,
+        input.type === 'expense' && input.isExtra ? 1 : 0,
         input.id,
       );
     if (!result.changes) throw new Error('Transaction not found.');
@@ -305,7 +311,7 @@ export class DatabaseService {
     return mapTransaction(row);
   }
 
-  getDashboard(month?: string): Dashboard {
+  getDashboard(month?: string, excludeExtras = false): Dashboard {
     const now = new Date();
     const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const selectedMonth =
@@ -314,12 +320,13 @@ export class DatabaseService {
     const monthStart = `${selectedMonth}-01`;
     const nextMonth = new Date(year, monthNumber, 1);
     const monthEnd = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
+    const includeRow = excludeExtras ? ' AND is_extra = 0' : '';
     const totals = this.db
       .prepare(`SELECT
-      COALESCE(SUM(CASE WHEN type = 'income' THEN amount_cents ELSE -amount_cents END), 0) AS balance,
-      COALESCE(SUM(CASE WHEN type = 'income' AND transaction_date >= ? AND transaction_date < ? THEN amount_cents ELSE 0 END), 0) AS month_income,
-      COALESCE(SUM(CASE WHEN type = 'expense' AND transaction_date >= ? AND transaction_date < ? THEN amount_cents ELSE 0 END), 0) AS month_expense
-      , CAST(ROUND(COALESCE(SUM(CASE WHEN type = 'expense' AND split_in_half = 1 AND transaction_date >= ? AND transaction_date < ? THEN amount_cents ELSE 0 END), 0) / 2.0) AS INTEGER) AS month_shared_expense
+      COALESCE(SUM(CASE WHEN type = 'income'${includeRow} THEN amount_cents WHEN type = 'expense'${includeRow} THEN -amount_cents ELSE 0 END), 0) AS balance,
+      COALESCE(SUM(CASE WHEN type = 'income' AND transaction_date >= ? AND transaction_date < ?${includeRow} THEN amount_cents ELSE 0 END), 0) AS month_income,
+      COALESCE(SUM(CASE WHEN type = 'expense' AND transaction_date >= ? AND transaction_date < ?${includeRow} THEN amount_cents ELSE 0 END), 0) AS month_expense
+      , CAST(ROUND(COALESCE(SUM(CASE WHEN type = 'expense' AND split_in_half = 1 AND transaction_date >= ? AND transaction_date < ?${includeRow} THEN amount_cents ELSE 0 END), 0) / 2.0) AS INTEGER) AS month_shared_expense
       FROM transactions`)
       .get(
         monthStart,
@@ -336,7 +343,7 @@ export class DatabaseService {
     };
     const rows = this.db
       .prepare(
-        `${transactionSelect} WHERE t.transaction_date >= ? AND t.transaction_date < ?
+        `${transactionSelect} WHERE t.transaction_date >= ? AND t.transaction_date < ?${excludeExtras ? ' AND t.is_extra = 0' : ''}
          ORDER BY t.transaction_date DESC, t.id DESC LIMIT 100`,
       )
       .all(monthStart, monthEnd) as TransactionRow[];
@@ -350,7 +357,11 @@ export class DatabaseService {
     };
   }
 
-  getAnalytics(scope: 'all' | 'month', month: string): Analytics {
+  getAnalytics(
+    scope: 'all' | 'month',
+    month: string,
+    excludeExtras = false,
+  ): Analytics {
     if (scope !== 'all' && scope !== 'month')
       throw new Error('Analytics scope is invalid.');
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
@@ -359,10 +370,12 @@ export class DatabaseService {
     const monthStart = `${month}-01`;
     const nextMonth = new Date(year, monthNumber, 1);
     const monthEnd = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
-    const where =
+    const conditions =
       scope === 'month'
-        ? 'WHERE t.transaction_date >= ? AND t.transaction_date < ?'
-        : '';
+        ? ['t.transaction_date >= ?', 't.transaction_date < ?']
+        : [];
+    if (excludeExtras) conditions.push('t.is_extra = 0');
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const parameters = scope === 'month' ? [monthStart, monthEnd] : [];
     const rows = this.db
       .prepare(`SELECT c.id AS categoryId, c.name AS categoryName, c.color AS categoryColor, t.type,

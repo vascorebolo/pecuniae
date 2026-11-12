@@ -5,9 +5,16 @@ import { Button } from '../Button/Button';
 interface MonthNavigatorProps {
   month: string;
   onMonthChange: (month: string) => void;
+  excludeExtras: boolean;
+  onExcludeExtrasChange: (exclude: boolean) => void;
 }
 
-export function MonthNavigator({ month, onMonthChange }: MonthNavigatorProps) {
+export function MonthNavigator({
+  month,
+  onMonthChange,
+  excludeExtras,
+  onExcludeExtrasChange,
+}: MonthNavigatorProps) {
   const currentMonth = getCurrentMonth();
   return (
     <nav className={styles.navigator} aria-label="Transaction month">
@@ -33,6 +40,15 @@ export function MonthNavigator({ month, onMonthChange }: MonthNavigatorProps) {
           ›
         </Button>
       </div>
+      <Button
+        className={`${styles.extras} ${excludeExtras ? styles.active : ''}`}
+        type="button"
+        onClick={() => onExcludeExtrasChange(!excludeExtras)}
+        aria-pressed={excludeExtras}
+        title="Exclude expenses marked as extra from totals and charts"
+      >
+        {excludeExtras ? 'Extras hidden' : 'Hide extras'}
+      </Button>
       <Button
         className={styles.current}
         type="button"

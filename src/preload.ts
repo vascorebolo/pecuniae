@@ -11,10 +11,14 @@ import type {
 } from './shared';
 
 const api: PecuniaeApi = {
-  getDashboard: (month?: string) =>
-    ipcRenderer.invoke('pecuniae:get-dashboard', month),
-  getAnalytics: (scope: 'all' | 'month', month: string) =>
-    ipcRenderer.invoke('pecuniae:get-analytics', scope, month),
+  getDashboard: (month?: string, excludeExtras?: boolean) =>
+    ipcRenderer.invoke('pecuniae:get-dashboard', month, excludeExtras),
+  getAnalytics: (
+    scope: 'all' | 'month',
+    month: string,
+    excludeExtras?: boolean,
+  ) =>
+    ipcRenderer.invoke('pecuniae:get-analytics', scope, month, excludeExtras),
   getFormOptions: () => ipcRenderer.invoke('pecuniae:get-form-options'),
   addTransaction: (input: CreateTransactionInput) =>
     ipcRenderer.invoke('pecuniae:add-transaction', input),

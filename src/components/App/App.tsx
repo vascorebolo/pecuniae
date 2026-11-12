@@ -29,6 +29,7 @@ export function App() {
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
   const [dataVersion, setDataVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [excludeExtras, setExcludeExtras] = useState(false);
   const [activeView, setActiveView] = useState<AppView>(() => {
     const saved = localStorage.getItem('pecuniae-view');
     return saved === 'investments' || saved === 'categories'
@@ -38,7 +39,7 @@ export function App() {
 
   const refresh = async () => {
     const [nextDashboard, nextOptions] = await Promise.all([
-      window.pecuniae.getDashboard(selectedMonth),
+      window.pecuniae.getDashboard(selectedMonth, excludeExtras),
       window.pecuniae.getFormOptions(),
     ]);
     setDashboard(nextDashboard);
@@ -50,7 +51,7 @@ export function App() {
     void refresh()
       .catch(() => setLoadError('Could not load your data.'))
       .finally(() => setIsLoading(false));
-  }, [selectedMonth]);
+  }, [selectedMonth, excludeExtras]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -88,10 +89,13 @@ export function App() {
             <MonthNavigator
               month={selectedMonth}
               onMonthChange={setSelectedMonth}
+              excludeExtras={excludeExtras}
+              onExcludeExtrasChange={setExcludeExtras}
             />
             <AnalyticsDashboard
               month={selectedMonth}
               dataVersion={dataVersion}
+              excludeExtras={excludeExtras}
             />
             <SummaryCards
               incomeCents={dashboard?.monthIncomeCents ?? 0}

@@ -24,6 +24,7 @@ export function TransactionForm({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [splitInHalf, setSplitInHalf] = useState(false);
+  const [isExtra, setIsExtra] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryColor, setNewCategoryColor] = useState('#1687F8');
@@ -34,7 +35,10 @@ export function TransactionForm({
 
   useEffect(() => {
     setCategoryId('');
-    if (type === 'income') setSplitInHalf(false);
+    if (type === 'income') {
+      setSplitInHalf(false);
+      setIsExtra(false);
+    }
   }, [type]);
 
   const createCategory = async () => {
@@ -80,9 +84,11 @@ export function TransactionForm({
         description,
         transactionDate: date,
         splitInHalf,
+        isExtra,
       });
       setAmount('');
       setDescription('');
+      setIsExtra(false);
       await onSaved();
     } catch (problem) {
       setError(
@@ -177,27 +183,38 @@ export function TransactionForm({
           </div>
         )}
         {type === 'expense' && (
-          <fieldset className={styles.sharingChoice}>
-            <legend>Expense sharing</legend>
-            <label>
+          <div className={styles.expenseOptions}>
+            <fieldset className={styles.sharingChoice}>
+              <legend>Expense sharing</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="expense-sharing"
+                  checked={!splitInHalf}
+                  onChange={() => setSplitInHalf(false)}
+                />
+                Full amount
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="expense-sharing"
+                  checked={splitInHalf}
+                  onChange={() => setSplitInHalf(true)}
+                />
+                Divide by 2
+              </label>
+            </fieldset>
+            <label className={styles.extraChoice}>
               <input
-                type="radio"
-                name="expense-sharing"
-                checked={!splitInHalf}
-                onChange={() => setSplitInHalf(false)}
+                type="checkbox"
+                checked={isExtra}
+                onChange={(event) => setIsExtra(event.target.checked)}
               />
-              Full amount
+              Extra expense
+              <small>Can be excluded from the monthly view</small>
             </label>
-            <label>
-              <input
-                type="radio"
-                name="expense-sharing"
-                checked={splitInHalf}
-                onChange={() => setSplitInHalf(true)}
-              />
-              Divide by 2
-            </label>
-          </fieldset>
+          </div>
         )}
         <label>
           Description <small>optional</small>

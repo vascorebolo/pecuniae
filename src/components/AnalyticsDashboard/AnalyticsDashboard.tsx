@@ -8,9 +8,14 @@ import { Icon } from '../Icon/Icon';
 interface Props {
   month: string;
   dataVersion: number;
+  excludeExtras: boolean;
 }
 
-export function AnalyticsDashboard({ month, dataVersion }: Props) {
+export function AnalyticsDashboard({
+  month,
+  dataVersion,
+  excludeExtras,
+}: Props) {
   const [open, setOpen] = useState(true);
   const [scope, setScope] = useState<'all' | 'month'>('month');
   const [analytics, setAnalytics] = useState<Analytics>();
@@ -22,7 +27,7 @@ export function AnalyticsDashboard({ month, dataVersion }: Props) {
     let active = true;
     setError('');
     void window.pecuniae
-      .getAnalytics(scope, month)
+      .getAnalytics(scope, month, excludeExtras)
       .then((result) => {
         if (active) setAnalytics(result);
       })
@@ -32,7 +37,7 @@ export function AnalyticsDashboard({ month, dataVersion }: Props) {
     return () => {
       active = false;
     };
-  }, [scope, month, dataVersion]);
+  }, [scope, month, dataVersion, excludeExtras]);
 
   const allRows = analytics?.categoryTotals ?? [];
   const groups = useMemo(
