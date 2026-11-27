@@ -60,6 +60,7 @@ export interface Analytics {
 export interface FormOptions {
   accounts: Account[];
   categories: Category[];
+  descriptionSuggestions: Record<TransactionType, string[]>;
 }
 export interface CreateCategoryInput {
   name: string;

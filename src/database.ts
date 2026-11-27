@@ -151,7 +151,27 @@ export class DatabaseService {
         'SELECT id, name, type, color FROM categories ORDER BY type DESC, name',
       )
       .all() as Category[];
-    return { accounts, categories };
+    const getDescriptionSuggestions = (type: Transaction['type']) =>
+      (
+        this.db
+          .prepare(
+            `SELECT TRIM(description) AS description
+             FROM transactions
+             WHERE type = ? AND TRIM(description) <> ''
+             GROUP BY TRIM(description) COLLATE NOCASE
+             ORDER BY COUNT(*) DESC, MAX(transaction_date) DESC, MAX(id) DESC
+             LIMIT 20`,
+          )
+          .all(type) as { description: string }[]
+      ).map((item) => item.description);
+    return {
+      accounts,
+      categories,
+      descriptionSuggestions: {
+        expense: getDescriptionSuggestions('expense'),
+        income: getDescriptionSuggestions('income'),
+      },
+    };
   }
 
   createCategory(input: CreateCategoryInput): Category {

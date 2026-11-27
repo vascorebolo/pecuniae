@@ -40,6 +40,16 @@ try {
     splitInHalf: false,
     isExtra: false,
   });
+  first.addTransaction({
+    accountId: options.accounts[0].id,
+    categoryId: category.id,
+    type: 'income',
+    amountCents: 100,
+    description: 'Persistence test',
+    transactionDate: new Date().toISOString().slice(0, 10),
+    splitInHalf: false,
+    isExtra: false,
+  });
   first.addBrokerDeposit({
     amountCents: 100000,
     depositDate: '2026-01-02',
@@ -58,8 +68,8 @@ try {
 
   const reopened = new DatabaseService(filename);
   const dashboard = reopened.getDashboard();
-  assert.equal(dashboard.balanceCents, 12345);
-  assert.equal(dashboard.monthIncomeCents, 12345);
+  assert.equal(dashboard.balanceCents, 12445);
+  assert.equal(dashboard.monthIncomeCents, 12445);
   assert.equal(dashboard.recentTransactions[0].description, 'Persistence test');
   assert.equal(dashboard.recentTransactions[0].categoryColor, category.color);
   const investments = reopened.getInvestmentDashboard();
@@ -84,6 +94,14 @@ try {
     reopened
       .getFormOptions()
       .categories.some((item) => item.name === 'Side projects'),
+  );
+  assert.deepEqual(
+    reopened.getFormOptions().descriptionSuggestions.income.slice(0, 1),
+    ['Persistence test'],
+  );
+  assert.deepEqual(
+    reopened.getFormOptions().descriptionSuggestions.expense,
+    [],
   );
   assert.throws(() => reopened.deleteCategory(category.id));
   assert.throws(() =>
@@ -114,7 +132,7 @@ try {
     monthlyAnalytics.categoryTotals[0].categoryColor,
     category.color,
   );
-  assert.equal(reopened.getAnalytics('all', '2000-01').incomeCents, 12845);
+  assert.equal(reopened.getAnalytics('all', '2000-01').incomeCents, 12945);
   const expenseCategory = options.categories.find(
     (item) => item.type === 'expense',
   );
@@ -161,9 +179,9 @@ try {
     isExtra: false,
   });
   assert.equal(updated.amountCents, 15000);
-  assert.equal(reopened.getDashboard().balanceCents, 15500);
+  assert.equal(reopened.getDashboard().balanceCents, 15600);
   reopened.deleteTransaction(transaction.id);
-  assert.equal(reopened.getDashboard().recentTransactions.length, 0);
+  assert.equal(reopened.getDashboard().recentTransactions.length, 1);
   reopened.close();
   console.log(
     'Database migrations, categories, cents, and reopen persistence verified.',

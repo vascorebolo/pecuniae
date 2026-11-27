@@ -32,6 +32,7 @@ export function TransactionForm({
     () => options?.categories.filter((item) => item.type === type) ?? [],
     [options, type],
   );
+  const descriptionSuggestions = options?.descriptionSuggestions[type] ?? [];
 
   useEffect(() => {
     setCategoryId('');
@@ -223,7 +224,13 @@ export function TransactionForm({
             onChange={(event) => setDescription(event.target.value)}
             maxLength={200}
             placeholder="What was this for?"
+            list={`description-suggestions-${type}`}
           />
+          <datalist id={`description-suggestions-${type}`}>
+            {descriptionSuggestions.map((suggestion) => (
+              <option key={suggestion} value={suggestion} />
+            ))}
+          </datalist>
         </label>
         <label>
           Date
